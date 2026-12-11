@@ -3,7 +3,7 @@
 
 Operational analysis of 1,000 food delivery orders examining why deliveries miss a 60-minute SLA target, how weather and vehicle type interact, and how courier tenure holds up during peak congestion.
 
-**Live interactive dashboard:** `https://maggiesaywhat.github.io/last-mile-delivery-sla/` *
+**Live interactive dashboard:** `https://maggiesaywhat.github.io/last-mile-delivery-sla/`
 ![Last-Mile Delivery SLA Overview](assets/dashboard_overview.html.png)
 
 ## Project Scope & Tools
