@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last-Mile Delivery SLA Report</title>
+  <style>
+    :root {
+      --canvas-bg: #F3F2F1;
+      --card-bg: #FFFFFF;
+      --border-color: #E1DFDD;
+      --grid-color: #EDEBE9;
+      --header-bg: #252423;
+      --text-primary: #252423;
+      --text-secondary: #605E5C;
+      --text-muted: #797775;
+      --accent-navy: #1F4E79;
+      --accent-navy-hover: #163A5A;
+      --prep-gray: #B8C4CE;
+      --cell-green: #E6F2EC;
+      --cell-amber: #FBF3E0;
+      --cell-red: #F9E6E4;
+      --cell-low: #F5F5F4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--canvas-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Power BI Report Header Bar */
+    .report-header {
+      background-color: var(--header-bg);
+      color: #FFFFFF;
+      height: 46px;
+      width: 100%;
+      border-bottom: 1px solid #1B1A19;
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .report-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-divider {
+      width: 1px;
+      height: 16px;
+      background-color: #484644;
+      flex-shrink: 0;
+    }
+
+    .order-counter {
+      font-size: 12px;
+      color: #D2D0CE;
+      white-space: nowrap;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .sla-group {
+      display: inline-flex;
+      align-items: center;
+      background-color: #323130;
+      border: 1px solid #484644;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .sla-label {
+      font-size: 11px;
+      color: #C8C6C4;
+      padding: 0 8px;
+      user-select: none;
+    }
+
+    .sla-btn {
+      background: transparent;
+      border: none;
+      border-left: 1px solid #484644;
+      color: #E1DFDD;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .sla-btn:hover {
+      background-color: #3B3A39;
+    }
+
+    .sla-btn.active {
+      background-color: var(--accent-navy);
+      color: #FFFFFF;
+    }
+
+    .header-btn {
+      background-color: #323130;
+      border: 1px solid #484644;
+      border-radius: 2px;
+      color: #F3F2F1;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .header-btn:hover {
+      background-color: #3B3A39;
+    }
+
+    /* Floating Show Controls link when controls are hidden */
+    .show-controls-btn {
+      display: none;
+      position: fixed;
+      top: 10px;
+      right: 16px;
+      z-index: 50;
+      background-color: rgba(37, 36, 35, 0.85);
+      color: #F3F2F1;
+      border: 1px solid #484644;
+      border-radius: 2px;
+      font-family: inherit;
+      font-size: 11px;
+      padding: 4px 9px;
+      cursor: pointer;
+    }
+
+    .show-controls-btn:hover {
+      background-color: #252423;
+    }
+
+    body.controls-hidden .header-controls,
+    body.controls-hidden .slicer-bar {
+      display: none !important;
+    }
+
+    body.controls-hidden .show-controls-btn {
+      display: inline-block;
+    }
+
+    /* Main Report Page Container */
+    .report-page {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 16px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Power BI Visual Container Base */
+    .pbi-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 2px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+
+    /* Slicer Bar */
+    .slicer-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .slicer-box {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slicer-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: none;
+    }
+
+    .slicer-select {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text-primary);
+      background-color: #FAF9F8;
+      border: 1px solid #C8C6C4;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .slicer-select:focus {
+      border-color: var(--accent-navy);
+      background-color: #FFFFFF;
+    }
+
+    /* Top KPI Row */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-card {
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent-navy);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 82px;
+    }
+
+    .kpi-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+      margin: 4px 0 2px 0;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 2x2 Visual Grid */
+    .visual-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .visual-card {
+      padding: 14px 16px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 318px;
+    }
+
+    .visual-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .visual-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .visual-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 1px;
+      display: inline-block;
+    }
+
+    .visual-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .visual-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--grid-color);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* Visual 1: Prep vs Transit Horizontal Stacked Bar Chart */
+    .stacked-chart {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-top: 2px;
+    }
+
+    .stacked-row {
+      display: grid;
+      grid-template-columns: 124px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+    }
+
+    .stacked-label {
+      font-size: 11.5px;
+      color: var(--text-primary);
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stacked-label .muted-n {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .stacked-track {
+      position: relative;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      background-image: linear-gradient(to right, var(--grid-color) 1px, transparent 1px);
+      background-size: 25% 100%;
+      border-left: 1px solid #C8C6C4;
+    }
+
+    .seg-prep {
+      height: 100%;
+      background-color: var(--prep-gray);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #252423;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .seg-transit {
+      height: 100%;
+      background-color: var(--accent-navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #FFFFFF;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .stacked-total {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: left;
+    }
+
+    .stacked-empty {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding-left: 6px;
+    }
+
+    .stacked-divider {
+      height: 1px;
+      background-color: var(--border-color);
+      margin: 2px 0;
+    }
+
+    .stacked-axis {
+      display: grid;
+      grid-template-columns: 124px 1fr 48px;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .axis-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+      border-top: 1px solid #C8C6C4;
+      padding-top: 3px;
+    }
+
+    /* Visual 2: Power BI Matrix Table */
+    .matrix-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .pbi-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .pbi-matrix th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 6px 8px;
+      border-bottom: 1.5px solid #C8C6C4;
+      text-align: center;
+      background-color: #FAF9F8;
+    }
+
+    .pbi-matrix th:first-child {
+      text-align: left;
+    }
+
+    .pbi-matrix td {
+      padding: 6px 8px;
+      border: 1px solid #E6E6E6;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .pbi-matrix td:first-child {
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-primary);
+      background-color: #FFFFFF;
+      border-left: none;
+    }
+
+    .pbi-matrix td:last-child {
+      border-right: none;
+      font-weight: 600;
+      background-color: #FAF9F8;
+    }
+
+    .pbi-matrix tr.total-row td {
+      border-top: 1.5px solid #A19F9D;
+      border-bottom: none;
+      font-weight: 700;
+      background-color: #FAF9F8;
+    }
+
+    .cell-pct {
+      display: block;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .cell-sub {
+      display: block;
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .cell-green { background-color: var(--cell-green); }
+    .cell-amber { background-color: var(--cell-amber); }
+    .cell-red { background-color: var(--cell-red); }
+    .cell-low { background-color: var(--cell-low); }
+    .cell-low .cell-pct,
+    .cell-low .cell-sub {
+      color: var(--text-muted);
+      font-style: italic;
+      font-weight: 500;
+    }
+    .cell-na {
+      color: var(--text-muted);
+      background-color: #FFFFFF;
+    }
+
+    /* Visual 3: Courier Experience Horizontal Bar Chart */
+    .exp-chart {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 8px 0 4px 0;
+    }
+
+    .exp-row {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      align-items: center;
+      gap: 10px;
+      height: 30px;
+    }
+
+    .exp-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    .exp-track-wrap {
+      position: relative;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      border-left: 1px solid #C8C6C4;
+      background-image: linear-gradient(to right, var(--grid-color) 1px, transparent 1px);
+      background-size: 25% 100%;
+    }
+
+    .exp-bar {
+      height: 22px;
+      background-color: var(--accent-navy);
+      transition: width 0.2s ease;
+    }
+
+    .exp-val-label {
+      margin-left: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .exp-val-label .muted-detail {
+      font-weight: 400;
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .exp-ref-line {
+      position: absolute;
+      top: 0;
+      bottom: 22px;
+      border-left: 1.5px dashed #605E5C;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .exp-ref-tag {
+      position: absolute;
+      top: -16px;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: var(--text-secondary);
+      background-color: #FFFFFF;
+      padding: 0 3px;
+      white-space: nowrap;
+    }
+
+    .exp-axis {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 10px;
+    }
+
+    /* Visual 4: Distance Band Vertical Column Chart */
+    .col-chart-wrap {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 6px;
+      height: 215px;
+      padding-top: 14px;
+    }
+
+    .col-yaxis {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 36px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .col-plot-area {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .col-bars-region {
+      position: relative;
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      padding: 0 12px;
+      align-items: end;
+      border-bottom: 1px solid #C8C6C4;
+      background-image: linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+      background-size: 100% 25%;
+    }
+
+    .col-slot {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .col-top-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .col-bar {
+      width: 46px;
+      max-width: 75%;
+      background-color: var(--accent-navy);
+      transition: height 0.2s ease;
+    }
+
+    .col-xlabels {
+      height: 36px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      padding: 5px 12px 0 12px;
+      text-align: center;
+    }
+
+    .col-x-band {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .col-x-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Footer Strip */
+    .report-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 2px 2px 0 2px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 1024px) {
+      .kpi-row {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .visual-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .slicer-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .header-inner {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 8px 12px;
+      }
+      .report-header {
+        height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Show Controls Button (visible only when controls are hidden) -->
+  <button id="showControlsBtn" type="button" class="show-controls-btn">Show Controls</button>
+
+  <!-- 1. Slim Top Header Bar -->
+  <header class="report-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <span class="report-title">Last-Mile Delivery SLA Report</span>
+        <span class="header-divider"></span>
+        <span id="orderCounter" class="order-counter num">1,000 orders</span>
+      </div>
+
+      <div class="header-controls">
+        <div class="sla-group" role="group" aria-label="SLA Target">
+          <span class="sla-label">SLA Target</span>
+          <button type="button" class="sla-btn" data-sla="45">45 min</button>
+          <button type="button" class="sla-btn active" data-sla="60">60 min</button>
+          <button type="button" class="sla-btn" data-sla="70">70 min</button>
+        </div>
+        <button id="resetBtn" type="button" class="header-btn">Reset</button>
+        <button id="hideControlsBtn" type="button" class="header-btn">Hide Controls</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Report Canvas -->
+  <main class="report-page">
+
+    <!-- 2. Slicer Bar -->
+    <section class="slicer-bar" aria-label="Report Slicers">
+      <div class="pbi-card slicer-box">
+        <label for="slicerWeather" class="slicer-label">Weather</label>
+        <select id="slicerWeather" class="slicer-select"></select>
+      </div>
+      <div class="pbi-card slicer-box">
+        <label for="slicerVehicle" class="slicer-label">Vehicle Type</label>
+        <select id="slicerVehicle" class="slicer-select"></select>
+      </div>
+      <div class="pbi-card slicer-box">
+        <label for="slicerTraffic" class="slicer-label">Traffic Level</label>
+        <select id="slicerTraffic" class="slicer-select"></select>
+      </div>
+      <div class="pbi-card slicer-box">
+        <label for="slicerTime" class="slicer-label">Time of Day</label>
+        <select id="slicerTime" class="slicer-select"></select>
+      </div>
+    </section>
+
+    <!-- 3. Top KPI Row (5 Power BI Cards) -->
+    <section class="kpi-row" aria-label="Key Performance Indicators">
+      <div class="pbi-card kpi-card">
+        <div class="kpi-title">Orders</div>
+        <div id="kpiOrders" class="kpi-value num">1,000</div>
+        <div id="kpiOrdersSub" class="kpi-sub num">Avg distance: 10.1 km</div>
+      </div>
+
+      <div class="pbi-card kpi-card">
+        <div id="kpiSlaTitle" class="kpi-title">On-Time Rate (&le; 60m)</div>
+        <div id="kpiSlaVal" class="kpi-value num">58.5%</div>
+        <div id="kpiSlaSub" class="kpi-sub num">585 on-time &middot; 415 delayed</div>
+      </div>
+
+      <div class="pbi-card kpi-card">
+        <div class="kpi-title">Avg Delivery Time</div>
+        <div id="kpiDelVal" class="kpi-value num">56.7 min</div>
+        <div id="kpiDelSub" class="kpi-sub num">Avg prep: 17.0 min</div>
+      </div>
+
+      <div class="pbi-card kpi-card">
+        <div class="kpi-title">Avg Transit Time</div>
+        <div id="kpiTransVal" class="kpi-value num">39.8 min</div>
+        <div id="kpiTransSub" class="kpi-sub num">70.1% of delivery time</div>
+      </div>
+
+      <div class="pbi-card kpi-card">
+        <div class="kpi-title">Weighted Speed</div>
+        <div id="kpiSpeedVal" class="kpi-value num">15.2 km/h</div>
+        <div class="kpi-sub">Total km / transit hrs</div>
+      </div>
+    </section>
+
+    <!-- 4. 2x2 Visual Grid -->
+    <section class="visual-grid">
+
+      <!-- Top-Left: Prep vs. Transit Time (min) -->
+      <article class="pbi-card visual-card">
+        <div class="visual-header">
+          <h2 class="visual-title">Prep vs. Transit Time (min)</h2>
+          <div class="visual-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background: #B8C4CE;"></span>Prep</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: #1F4E79;"></span>Transit</span>
+          </div>
+        </div>
+        <div id="prepTransitBody" class="visual-body"></div>
+        <div id="prepTransitFooter" class="visual-footer num"></div>
+      </article>
+
+      <!-- Top-Right: On-Time Rate by Weather & Vehicle -->
+      <article class="pbi-card visual-card">
+        <div class="visual-header">
+          <h2 class="visual-title">On-Time Rate by Weather &amp; Vehicle</h2>
+          <div class="visual-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background: #E6F2EC; border: 1px solid #C8C6C4;"></span>&ge;60%</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: #FBF3E0; border: 1px solid #C8C6C4;"></span>45–59.9%</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: #F9E6E4; border: 1px solid #C8C6C4;"></span>&lt;45%</span>
+          </div>
+        </div>
+        <div class="visual-body">
+          <div class="matrix-wrap">
+            <table class="pbi-matrix">
+              <thead>
+                <tr>
+                  <th>Weather</th>
+                  <th>Bike</th>
+                  <th>Scooter</th>
+                  <th>Car</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="matrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="matrixFooter" class="visual-footer num"></div>
+      </article>
+
+      <!-- Bottom-Left: On-Time Rate by Courier Experience -->
+      <article class="pbi-card visual-card">
+        <div class="visual-header">
+          <h2 class="visual-title">On-Time Rate by Courier Experience</h2>
+          <div class="visual-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background: #1F4E79;"></span>On-Time %</span>
+            <span class="legend-item"><span style="display:inline-block;width:12px;border-top:1.5px dashed #605E5C;"></span>Slice avg</span>
+          </div>
+        </div>
+        <div id="expBody" class="visual-body"></div>
+        <div id="expFooter" class="visual-footer num"></div>
+      </article>
+
+      <!-- Bottom-Right: On-Time Rate by Distance Band -->
+      <article class="pbi-card visual-card">
+        <div class="visual-header">
+          <h2 class="visual-title">On-Time Rate by Distance Band</h2>
+          <div class="visual-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background: #1F4E79;"></span>On-Time %</span>
+          </div>
+        </div>
+        <div id="distBody" class="visual-body"></div>
+        <div id="distFooter" class="visual-footer num"></div>
+      </article>
+
+    </section>
+
+    <!-- 5. Minimal Footer Strip -->
+    <footer class="report-footer">
+      <span>Source: clean_delivery_data.csv (1,000 orders)</span>
+      <span>Weighted speed = SUM(Distance_km) / SUM(Transit_Time_min / 60)</span>
+    </footer>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // EXACT 1,000-ROW DATASET EMBEDDED VERBATIM
+    // Schema: [dist, weatherIdx, trafficIdx, timeIdx, vehicleIdx, prep, exp, total]
+    // =========================================================================
+    const WEATHER = ['Clear', 'Rainy', 'Windy', 'Foggy', 'Snowy', 'Unknown'];
+    const TRAFFIC = ['Low', 'Medium', 'High', 'Unknown'];
+    const TIME_OF_DAY = ['Morning', 'Afternoon', 'Evening', 'Night', 'Unknown'];
+    const VEHICLE = ['Bike', 'Scooter', 'Car'];
+
+    const RAW_DATA = [[7.93,2,0,1,1,12,1,43],[16.42,0,1,2,0,20,2,84],[9.52,3,0,3,1,28,1,59],[7.44,1,1,1,1,5,1,37],[19.03,0,0,0,0,16,5,68],[19.4,0,0,2,1,8,9,57],[9.52,0,0,4,0,12,1,49],[17.39,0,1,2,1,5,6,46],[1.78,4,0,2,2,20,6,35],[10.62,3,0,2,1,29,1,73],[16.86,4,1,1,2,13,4,88],[15.54,0,0,3,0,29,1,76],[10.89,0,2,3,0,12,5,53],[4.69,1,1,2,1,12,7,36],[2.8,0,2,0,1,10,5,33],[2.17,4,0,2,2,15,3,35],[17.86,1,0,1,0,5,1,50],[2.53,4,0,0,0,6,8,24],[6.58,3,0,2,2,6,7,27],[5.38,0,1,2,1,26,1,47],[15.56,1,0,1,1,28,0,72],[13.08,1,0,0,2,16,4,58],[0.86,0,2,1,0,26,5,37],[5.83,0,2,2,2,27,9,56],[11.2,0,1,0,0,23,5,73],[14.59,0,1,0,0,15,6,64],[12.91,2,1,2,0,11,6,56],[13.92,4,0,0,1,18,4,70],[4.04,4,0,3,0,11,9,70],[18.05,0,1,2,1,10,7,123],[12.88,0,1,0,1,8,5,52],[19.45,1,2,0,1,20,6,108],[4.58,0,2,0,1,22,9,45],[19.73,3,1,2,0,27,4,111],[2.47,2,1,0,0,27,2,44],[17.8,4,1,0,0,16,9,73],[5.96,0,1,1,0,22,7,45],[12.85,2,1,1,1,18,7,61],[1.02,0,1,1,0,25,4,34],[6.84,1,1,3,2,14,8,47],[8.68,1,1,0,0,8,5,52],[10.69,0,1,3,0,25,9,67],[0.99,5,1,2,0,15,5,32],[1.11,0,0,0,0,5,6,8],[2.16,4,0,2,1,15,0,36],[13.17,2,1,1,0,16,4,67],[8.79,4,0,3,0,14,6,43],[5.93,0,0,1,1,19,3,36],[2.09,1,0,3,0,23,2,36],[7.57,0,0,0,0,21,0,56],[10.52,1,1,1,1,8,4,56],[4.83,1,0,0,2,25,9,47],[19.81,4,1,1,2,20,5,104],[10.1,1,0,2,2,8,4,50],[7.64,2,0,1,2,10,8,31],[12.35,0,0,0,1,10,6,35],[5.9,1,0,2,2,26,9,44],[0.9,0,0,1,0,20,8,23],[11.58,0,1,0,1,16,2,61],[16.16,0,2,1,0,11,1,82],[15.51,0,0,2,0,17,9,69],[12.16,2,2,2,1,11,0,69],[4.96,1,2,0,0,21,0,60],[3.64,2,2,2,0,17,6,40],[2.85,0,0,0,1,26,0,38],[10.4,0,0,2,0,16,4,52],[12.31,2,0,0,0,29,4,68],[3.53,0,1,1,0,13,7,31],[15.56,0,1,2,0,14,3,54],[13.6,0,1,1,0,27,0,87],[15.23,4,2,0,0,5,0,62],[4.17,5,0,2,1,5,1,22],[3.21,1,2,3,1,16,0,42],[6.38,4,0,2,0,16,1,111],[16.54,1,0,1,1,6,7,51],[12.02,0,0,0,2,9,7,41],[11.94,0,0,2,0,20,3,69],[9.08,0,0,1,1,14,5,49],[3.46,4,1,0,1,23,3,48],[6.8,3,1,0,1,13,7,46],[17.38,1,1,1,1,11,2,92],[3.25,0,0,0,0,23,7,32],[10.28,0,1,2,1,29,3,71],[16.14,0,0,3,2,6,9,65],[3.55,0,1,2,0,23,0,43],[10.65,0,3,1,1,23,8,58],[19.03,0,0,1,2,26,5,68],[7.3,0,0,3,1,14,7,28],[7.03,0,0,2,1,21,1,44],[12.43,4,0,1,2,12,0,70],[12.76,2,2,0,1,27,5,74],[11.39,1,2,2,1,14,1,72],[19.41,0,0,0,2,7,3,48],[13.17,1,2,2,1,17,8,69],[8.32,1,0,1,2,12,2,49],[1.92,0,0,4,0,8,7,14],[1.15,0,0,1,1,26,4,30],[17.8,2,2,1,2,12,9,73],[7.46,0,1,2,0,8,5,42],[7.25,0,1,1,1,18,4,45],[16.7,0,1,1,1,28,1,76],[17.2,1,2,1,1,14,2,94],[0.86,0,1,1,2,21,7,28],[18.76,0,1,2,2,15,2,80],[9.22,0,1,1,2,18,9,57],[2.84,0,0,2,1,24,2,35],[17.59,0,0,0,0,24,6,69],[14.89,4,2,0,1,17,6,87],[1.3,0,1,2,0,22,4,31],[18.99,1,2,1,0,10,6,70],[1.6,3,0,3,1,24,5,37],[8.26,4,0,1,0,15,1,57],[10.16,0,2,3,0,12,5,52],[12.03,0,1,4,2,20,5,65],[14.73,1,0,1,0,24,6,74],[12.56,0,2,2,0,17,5,69],[5.53,0,1,1,0,19,1,44],[10.18,3,1,0,0,25,3,73],[15.5,0,1,0,1,28,9,91],[2.98,3,3,3,0,11,2,27],[16.69,3,1,2,1,8,2,65],[11.22,2,2,2,0,25,5,79],[8.53,0,0,2,1,8,2,41],[12.49,0,1,0,0,25,4,77],[0.97,0,0,3,1,24,8,26],[12.6,2,1,1,2,8,6,58],[6.91,0,1,2,1,28,9,56],[18.97,0,0,2,2,25,4,141],[4.05,0,1,2,0,20,5,44],[14.29,2,1,0,0,14,7,78],[1.3,3,0,2,0,19,5,29],[12.11,1,0,0,0,9,5,59],[14.94,0,1,0,0,11,0,62],[2.29,1,2,1,2,8,8,80],[17.36,1,2,1,0,24,1,105],[18.48,0,1,3,0,8,0,82],[16.25,3,2,0,0,10,5,91],[5.13,0,0,0,2,15,4,30],[15.81,0,0,4,2,25,1,92],[0.61,0,0,1,1,10,0,16],[5.55,3,2,2,0,18,1,116],[19.35,0,2,4,0,12,7,75],[4.03,0,1,2,0,9,5,25],[7.09,4,0,0,1,13,8,37],[8.25,0,1,1,0,7,9,28],[11.26,0,0,3,0,5,6,49],[19.7,1,0,2,0,10,2,60],[0.8,4,2,2,0,14,9,36],[7.0,1,1,2,0,17,9,49],[14.43,0,1,0,2,14,4,113],[6.89,1,1,1,0,11,6,43],[5.13,3,1,2,2,25,1,60],[1.5,0,0,1,0,10,1,17],[2.78,5,2,1,1,9,0,41],[11.31,0,1,2,0,7,0,54],[15.05,0,1,2,2,12,2,66],[5.78,3,0,1,1,9,9,33],[11.83,0,0,2,1,9,7,32],[8.08,3,0,0,0,25,2,61],[16.1,0,0,2,0,25,0,64],[9.74,1,1,2,1,7,8,37],[17.6,0,0,1,0,27,3,69],[10.22,4,1,3,0,18,1,68],[2.19,0,0,2,0,26,3,32],[11.41,2,1,1,1,17,4,68],[4.14,0,1,0,1,14,2,30],[12.65,1,0,1,0,18,8,60],[4.15,5,1,0,2,17,8,46],[16.8,5,2,0,2,19,4,85],[9.06,0,1,2,0,23,4,47],[13.04,0,1,0,1,20,6,65],[10.7,0,1,1,1,8,5,44],[6.15,3,0,2,1,26,5,48],[16.47,4,2,2,1,20,9,75],[1.39,0,1,1,0,15,4,24],[11.14,1,1,0,1,7,3,47],[3.81,1,2,1,0,5,6,31],[2.39,1,1,2,0,27,7,43],[11.74,0,2,2,2,6,3,54],[8.26,0,0,4,2,21,4,80],[9.54,1,1,2,1,11,5,47],[3.88,0,1,0,0,16,2,35],[0.95,1,1,0,2,27,0,44],[8.59,0,0,3,1,17,8,36],[8.59,0,0,2,0,22,2,43],[14.21,0,1,2,0,24,5,58],[13.03,3,0,0,1,9,1,50],[8.03,0,0,2,1,14,8,42],[13.2,4,0,0,2,14,3,62],[12.67,0,1,2,2,10,3,65],[17.54,0,3,0,2,16,8,54],[9.32,0,0,0,1,6,5,30],[6.03,1,2,1,2,8,6,46],[15.71,0,0,1,1,28,5,69],[4.87,4,2,2,0,16,7,54],[18.15,1,2,0,0,22,7,108],[0.78,0,1,0,0,6,1,17],[0.6,0,0,1,0,26,3,30],[2.09,0,1,2,0,5,5,16],[7.49,0,3,0,1,13,9,45],[1.41,3,1,2,0,15,0,72],[18.92,0,2,0,1,27,4,100],[12.41,0,1,0,2,10,1,51],[1.06,5,0,1,1,19,6,21],[18.34,0,2,3,0,9,4,92],[13.52,0,0,0,1,27,1,82],[16.79,3,2,1,0,24,6,85],[15.39,0,1,2,1,24,5,89],[7.39,1,1,0,1,25,6,60],[10.98,1,0,0,1,10,6,55],[11.08,4,1,0,0,9,0,57],[5.41,0,1,3,0,14,5,36],[0.94,0,2,0,0,9,6,21],[7.27,2,0,1,0,10,5,35],[2.99,2,1,0,0,27,5,41],[15.28,4,0,2,0,16,5,72],[2.48,2,1,1,2,14,6,27],[17.13,1,0,2,2,19,1,71],[7.17,0,0,1,0,15,7,32],[5.47,1,0,0,2,21,6,38],[19.53,3,0,1,0,11,6,87],[7.5,0,2,0,0,29,1,66],[5.61,2,0,3,0,25,9,48],[4.1,0,0,0,0,21,3,37],[6.22,1,1,0,0,15,0,49],[14.77,5,2,0,1,11,6,67],[12.55,2,0,2,0,13,8,51],[10.31,3,1,0,1,19,5,62],[8.72,4,1,2,2,18,7,64],[17.07,0,1,0,0,20,6,73],[8.27,5,2,1,1,13,5,58],[7.54,4,0,1,0,20,5,55],[14.07,0,2,1,0,5,8,67],[19.02,0,1,1,0,29,9,87],[19.0,0,2,0,2,28,3,96],[3.83,1,1,1,0,12,9,30],[10.3,0,0,2,1,19,8,48],[8.09,0,2,1,1,15,4,51],[18.06,0,1,3,0,9,8,52],[2.76,2,1,0,1,8,5,22],[12.17,4,0,2,0,20,8,68],[12.33,0,1,2,0,22,9,75],[1.38,0,1,2,1,5,8,13],[18.49,0,0,1,1,14,6,71],[10.57,4,0,1,0,28,9,59],[2.0,0,2,2,1,10,2,30],[3.29,0,1,1,1,17,4,32],[1.94,1,1,0,0,16,0,35],[6.56,2,1,4,0,14,1,47],[9.58,0,2,1,2,26,8,60],[6.95,0,1,0,1,25,2,58],[14.05,0,2,0,1,19,0,72],[18.97,1,2,3,0,20,8,108],[13.53,1,0,2,0,28,8,78],[15.14,1,1,0,0,8,6,66],[5.96,0,0,1,0,26,6,48],[3.43,2,1,0,0,7,6,23],[6.24,5,1,2,0,15,3,52],[17.94,1,2,2,1,22,6,85],[3.54,1,1,2,0,10,5,32],[16.38,1,1,3,0,7,5,90],[7.81,0,0,2,0,11,4,42],[8.84,0,3,0,0,26,0,57],[14.09,0,1,1,1,12,3,55],[11.92,0,0,1,1,14,4,46],[17.3,0,0,2,1,9,0,67],[14.08,0,2,0,0,28,6,66],[2.8,0,2,1,0,28,1,50],[17.96,0,1,4,0,22,2,76],[14.09,0,2,1,0,12,6,67],[9.39,0,0,0,0,14,2,37],[17.9,0,0,0,0,23,5,85],[4.55,1,0,1,0,5,6,21],[6.24,4,0,1,0,20,4,51],[16.92,0,0,0,1,29,0,70],[14.31,0,1,0,0,9,8,47],[14.66,2,1,4,0,20,2,77],[2.23,0,0,0,0,7,6,14],[12.65,0,0,2,0,15,4,66],[7.24,1,1,2,0,28,6,65],[3.01,0,1,2,0,14,4,26],[11.52,5,1,0,1,25,2,58],[3.95,0,0,1,0,13,5,25],[1.09,0,1,0,1,6,2,17],[13.99,0,2,2,1,7,3,96],[19.32,1,2,0,2,21,7,112],[11.72,1,0,2,0,11,9,42],[2.13,1,0,0,1,9,2,22],[8.17,0,1,1,1,20,9,44],[12.21,0,2,0,0,9,4,57],[3.17,0,1,2,1,17,6,33],[18.68,4,0,1,0,11,8,62],[10.95,0,1,2,1,24,4,55],[19.26,2,1,0,1,21,6,67],[9.44,1,3,2,1,28,8,63],[4.86,3,1,2,2,25,4,52],[5.81,3,0,1,0,25,8,51],[7.34,1,0,2,0,22,8,47],[17.39,3,1,0,0,25,4,100],[5.22,4,0,2,0,11,9,40],[12.32,0,1,2,1,17,4,71],[2.15,2,1,1,2,17,6,30],[9.36,1,2,0,1,17,2,65],[2.28,0,1,2,1,27,9,39],[14.54,0,1,2,0,29,2,73],[12.15,0,2,0,2,12,6,63],[1.4,2,0,2,0,9,9,17],[3.37,0,2,0,0,9,5,28],[3.85,1,1,1,0,26,3,46],[9.03,0,0,4,0,11,5,43],[17.99,4,0,1,0,15,3,63],[16.35,0,1,0,0,16,0,66],[19.61,0,2,2,0,8,6,72],[16.29,0,0,0,0,20,1,72],[7.84,2,0,1,0,6,4,28],[18.17,1,0,1,2,13,0,71],[17.89,2,0,4,0,27,1,101],[13.34,0,1,3,0,20,6,53],[4.43,3,0,0,1,10,1,63],[13.21,0,3,0,1,12,4,63],[2.76,2,1,3,0,6,2,27],[1.5,3,1,2,1,15,4,32],[11.04,0,1,1,1,8,2,54],[1.22,0,1,2,1,6,5,14],[14.58,0,0,1,0,13,5,57],[18.26,1,2,3,1,28,7,93],[3.88,3,0,2,2,27,9,42],[18.07,0,2,1,1,5,2,67],[12.11,0,1,2,0,28,0,75],[7.08,0,1,1,1,5,8,27],[3.12,1,0,2,1,14,5,28],[2.03,3,2,2,2,14,4,36],[1.8,0,3,3,0,14,1,28],[5.42,0,0,2,1,11,9,26],[7.8,0,0,2,1,23,5,52],[8.47,1,0,1,1,19,0,48],[6.79,1,0,2,1,16,1,39],[13.6,1,1,1,1,23,6,83],[13.06,1,2,0,0,17,8,59],[19.93,4,0,1,0,6,6,59],[11.3,4,1,1,0,15,8,70],[6.74,1,1,2,2,21,9,47],[10.49,1,0,0,0,28,9,66],[8.83,5,1,2,1,12,3,109],[7.15,0,2,3,2,29,7,60],[15.94,0,0,2,0,24,2,77],[11.26,3,2,1,0,14,2,70],[11.87,0,1,0,0,10,6,43],[2.83,2,1,1,1,14,6,28],[11.74,0,0,1,2,20,1,52],[2.71,0,0,0,1,6,1,20],[10.47,0,2,2,1,14,7,55],[4.5,4,2,2,0,24,0,66],[19.74,5,0,4,2,21,7,71],[1.23,0,0,2,0,18,6,21],[4.83,0,0,2,0,11,1,29],[1.51,0,2,1,0,14,2,32],[1.62,2,0,2,0,9,8,16],[11.31,0,2,2,0,20,0,67],[6.05,0,1,0,2,24,0,48],[10.14,0,1,0,1,20,1,59],[9.45,0,0,1,2,13,0,49],[6.8,0,2,2,0,28,5,55],[15.65,0,0,1,0,27,0,76],[2.26,0,1,0,1,6,3,19],[12.05,0,0,2,1,29,4,61],[8.25,2,1,2,2,24,4,62],[12.85,1,1,1,1,23,0,80],[15.14,2,1,0,0,15,4,71],[4.59,3,0,2,1,19,8,36],[12.02,0,0,1,0,26,0,63],[19.8,0,2,2,0,7,3,88],[19.27,3,2,1,0,14,6,92],[4.92,0,2,0,1,12,0,41],[1.63,1,1,3,0,24,5,38],[18.04,0,1,0,0,8,5,71],[19.4,4,3,1,1,23,9,92],[16.4,0,2,0,1,12,2,70],[12.01,0,0,0,2,5,7,42],[18.46,0,3,4,1,29,1,153],[13.09,2,0,4,1,17,1,69],[1.22,3,2,1,1,14,2,38],[10.36,1,1,1,0,7,8,39],[4.31,1,1,1,0,9,2,35],[13.32,2,1,1,0,26,0,71],[16.1,0,0,0,2,16,6,61],[14.11,1,2,0,1,24,3,93],[2.84,0,1,3,1,28,1,44],[16.09,4,0,0,2,13,6,69],[16.05,4,1,2,0,11,2,89],[13.37,2,2,1,1,17,8,63],[10.16,4,1,3,0,10,1,67],[6.13,0,1,3,1,22,0,48],[4.96,1,0,1,2,10,7,28],[3.0,0,0,0,1,29,1,43],[2.23,4,1,2,2,14,0,41],[17.96,0,3,2,1,26,0,74],[7.8,1,1,0,0,11,7,49],[10.9,0,2,1,1,6,8,47],[3.17,0,0,1,0,17,1,28],[9.39,2,1,0,1,21,9,50],[17.44,0,0,2,0,25,9,89],[3.02,1,1,0,0,23,1,46],[19.99,1,2,2,0,17,1,112],[16.22,1,2,2,0,22,0,102],[2.74,0,2,1,0,18,9,37],[5.74,1,2,2,0,13,9,46],[9.75,0,0,1,0,22,7,50],[15.62,1,1,1,1,23,7,78],[16.54,1,1,1,0,25,7,77],[7.84,1,0,0,1,7,8,36],[17.44,5,0,3,2,23,0,85],[11.08,2,2,1,0,16,6,70],[17.61,0,1,2,1,21,9,79],[8.28,4,0,2,2,29,7,58],[15.32,0,1,0,0,17,6,80],[3.83,1,0,2,2,27,3,49],[3.25,1,3,2,1,29,0,51],[19.75,0,1,0,0,25,1,103],[15.19,3,0,2,1,6,4,53],[8.92,2,3,0,0,25,4,62],[18.63,2,0,1,0,11,5,85],[12.74,0,0,3,1,18,0,67],[18.13,1,2,2,0,21,2,88],[2.47,1,0,1,2,22,6,34],[18.15,2,1,0,0,11,2,89],[1.74,3,2,1,1,8,9,28],[5.79,2,1,0,0,26,6,49],[5.75,2,2,0,1,7,4,37],[17.41,4,1,2,0,20,4,80],[1.2,1,0,0,1,24,7,33],[8.07,2,0,2,0,21,4,48],[1.88,0,1,0,1,24,7,35],[0.72,1,1,1,1,9,2,23],[14.19,0,1,1,0,9,1,57],[16.73,2,2,1,1,9,7,71],[18.53,1,0,1,1,8,8,57],[4.32,0,0,0,0,21,9,34],[13.6,3,2,2,0,9,7,61],[18.46,1,0,0,0,19,9,94],[7.67,2,0,0,2,9,2,31],[8.23,4,0,2,0,17,3,56],[13.44,0,0,3,0,29,0,63],[15.04,0,0,0,2,24,5,60],[7.48,0,1,0,2,21,4,52],[10.11,1,3,1,1,23,2,63],[10.88,4,0,1,2,13,3,52],[13.97,4,0,2,1,14,8,52],[3.48,3,0,1,1,9,1,31],[10.73,3,0,0,0,6,6,35],[5.18,0,1,1,2,9,2,30],[8.47,3,1,2,0,24,0,68],[15.64,1,0,4,0,20,4,141],[10.95,4,3,1,0,9,1,65],[19.29,2,1,2,1,7,8,84],[2.59,2,1,4,0,13,5,28],[3.98,0,2,3,2,19,3,41],[6.06,3,0,1,1,10,8,41],[6.72,3,0,2,0,8,5,31],[19.04,0,1,0,1,27,2,85],[14.28,2,2,1,1,23,5,77],[16.26,1,2,0,0,16,6,70],[4.25,0,0,1,0,5,4,22],[12.26,0,0,1,0,20,2,66],[19.81,0,0,1,0,27,1,74],[18.2,2,1,0,0,27,1,108],[12.85,1,1,0,1,14,8,73],[6.91,0,0,2,0,27,8,91],[9.64,0,0,0,0,10,5,46],[9.64,1,1,2,0,14,6,52],[2.28,3,1,0,1,27,6,44],[15.34,1,0,1,0,18,6,54],[3.22,1,1,3,0,14,8,34],[9.71,0,0,0,0,8,1,49],[17.18,0,1,3,1,13,1,62],[5.3,0,1,1,1,29,3,47],[10.0,0,1,1,1,6,9,47],[10.75,1,1,0,0,8,6,60],[9.49,1,1,0,2,23,6,53],[7.24,0,1,1,0,28,7,57],[16.09,1,0,0,0,21,8,66],[15.53,0,0,0,0,26,6,83],[19.41,2,0,0,0,11,8,62],[17.24,0,0,2,0,17,5,69],[11.33,5,0,0,0,25,3,60],[18.23,1,0,1,1,27,9,86],[1.17,0,1,0,0,16,9,25],[5.33,0,0,2,2,29,1,51],[4.14,1,0,0,0,23,2,41],[2.02,0,2,2,0,28,5,44],[14.46,1,1,0,1,11,9,68],[3.86,0,1,1,0,21,8,34],[12.59,2,1,0,0,13,9,62],[1.11,0,2,0,1,22,8,35],[9.11,0,0,1,0,19,6,42],[18.77,4,1,2,0,24,0,115],[16.35,3,1,3,0,16,6,67],[6.22,0,0,1,0,16,9,29],[7.78,3,2,1,0,25,3,74],[0.88,1,0,3,2,27,2,37],[16.43,0,0,2,0,13,5,56],[8.04,0,1,2,2,27,0,65],[18.65,3,0,3,2,19,2,68],[5.73,3,0,0,1,7,2,30],[12.42,1,0,2,0,28,9,79],[2.11,0,0,1,1,28,5,34],[18.62,0,0,2,1,27,6,75],[17.61,0,1,0,1,19,3,80],[10.62,1,1,3,0,7,2,48],[18.83,5,1,3,0,8,0,68],[14.07,0,1,0,0,16,9,73],[9.29,0,1,2,0,10,9,40],[1.29,1,0,2,0,7,7,15],[4.08,2,1,1,0,7,0,33],[19.12,2,2,2,2,8,0,92],[17.93,0,1,1,0,29,4,85],[2.33,5,0,0,2,6,1,17],[3.18,1,1,2,0,21,3,42],[1.97,0,2,0,2,28,7,43],[6.2,2,2,2,1,7,3,42],[1.02,2,2,2,0,6,8,21],[5.3,0,0,2,0,16,5,32],[9.34,1,0,2,2,10,0,40],[10.09,0,1,2,0,7,0,49],[15.35,1,2,3,1,23,9,80],[17.12,1,0,0,0,26,3,86],[3.94,4,0,1,0,19,3,43],[18.02,0,3,2,2,12,3,77],[14.41,4,1,2,0,8,8,75],[11.44,1,1,2,2,20,2,57],[15.23,3,0,0,2,6,0,52],[1.95,0,0,0,1,16,2,23],[7.72,1,1,0,0,11,5,36],[11.78,0,0,1,1,26,3,71],[3.4,2,1,0,0,11,6,30],[2.14,0,2,2,0,18,3,34],[10.04,1,2,1,0,12,9,59],[14.72,0,3,2,1,15,8,80],[3.7,0,1,0,0,28,7,45],[19.73,1,0,2,0,8,8,64],[10.83,0,1,2,1,8,9,51],[16.3,3,0,0,2,12,1,100],[5.98,3,2,0,0,14,6,44],[5.98,1,2,0,0,21,2,60],[4.14,3,1,0,0,21,0,46],[16.68,5,1,1,0,9,9,63],[18.69,2,1,3,0,23,9,74],[18.44,1,2,0,0,27,7,80],[13.0,2,2,0,0,22,8,65],[16.45,5,1,2,1,25,3,87],[16.17,0,1,2,2,10,2,116],[17.88,0,1,2,0,29,3,98],[5.23,0,1,0,1,19,4,37],[4.32,5,1,0,0,17,4,36],[9.09,1,1,0,0,6,7,43],[12.67,2,1,0,1,7,3,43],[1.85,0,1,2,0,10,1,24],[7.51,1,0,2,2,27,6,50],[6.58,0,0,1,0,13,1,34],[12.7,0,0,0,1,22,2,57],[7.31,3,1,1,0,26,2,65],[9.2,0,2,0,1,9,9,48],[10.22,3,0,1,1,21,0,61],[8.15,0,2,2,1,12,9,43],[10.61,0,1,0,0,17,0,59],[7.73,0,2,3,0,29,5,58],[19.66,0,0,0,2,19,6,70],[14.66,4,2,0,2,5,6,71],[9.73,0,0,1,0,29,6,60],[14.52,0,1,1,2,26,5,86],[5.93,3,2,4,1,27,1,106],[4.94,1,2,2,1,28,4,63],[11.88,1,2,1,2,29,9,78],[19.41,3,1,0,2,7,6,66],[3.68,5,2,1,2,16,6,47],[11.06,0,2,2,0,6,9,53],[10.2,1,1,1,0,18,9,56],[0.74,1,0,0,2,13,4,21],[15.21,4,1,1,0,20,9,90],[7.69,1,2,0,1,16,3,58],[11.21,0,2,1,1,23,1,76],[6.18,0,1,2,0,9,9,35],[2.71,0,1,0,2,6,5,19],[3.49,0,1,0,0,17,2,38],[9.29,0,1,0,0,17,2,49],[0.71,3,0,3,0,29,1,41],[5.32,1,0,1,1,27,2,48],[4.1,0,1,2,2,18,3,38],[13.84,0,0,0,1,18,5,64],[3.9,1,2,0,2,25,9,54],[18.6,1,1,0,2,28,9,77],[14.88,4,1,2,0,10,0,64],[3.63,2,1,0,2,22,9,39],[3.22,2,2,0,2,7,7,27],[11.51,3,0,1,2,5,7,57],[19.72,1,0,1,0,27,6,109],[11.08,0,0,2,1,28,2,58],[3.95,0,1,0,2,28,5,47],[7.29,0,2,2,2,11,7,48],[10.3,0,0,0,2,12,7,41],[10.73,1,2,1,2,27,6,83],[17.28,0,0,0,2,28,3,72],[13.37,3,1,2,1,16,9,71],[11.36,0,1,0,1,8,2,52],[7.58,0,2,1,1,19,9,57],[6.13,1,2,4,0,25,6,59],[2.32,0,0,1,1,23,1,32],[17.49,1,0,2,0,27,9,97],[1.69,2,3,1,2,11,7,20],[4.52,5,0,2,2,17,0,71],[7.15,2,0,0,0,15,3,42],[10.86,2,1,4,2,10,4,60],[15.88,1,0,2,2,17,1,68],[9.7,4,0,2,0,6,5,45],[14.95,0,1,0,0,13,7,49],[11.36,3,0,1,0,6,4,47],[12.14,3,2,1,0,12,0,65],[16.31,3,1,1,2,14,7,71],[14.7,0,1,2,1,24,5,75],[13.42,1,1,2,0,6,6,105],[7.9,0,0,1,1,22,5,48],[15.35,3,0,0,2,5,3,56],[15.12,3,0,0,0,14,1,58],[0.82,2,0,0,2,18,9,23],[6.43,0,0,2,2,9,7,26],[8.66,4,2,0,0,29,3,77],[11.16,3,1,1,2,21,4,77],[18.77,3,0,1,2,15,5,71],[5.84,0,3,2,0,21,7,35],[1.01,0,2,3,0,17,7,29],[3.92,1,1,3,0,20,9,41],[12.77,3,0,0,0,22,8,71],[2.33,0,0,2,0,9,2,18],[2.92,2,2,1,0,24,4,48],[13.35,1,0,2,1,14,4,91],[5.26,1,1,2,1,28,8,51],[4.39,3,1,3,0,12,8,38],[8.67,2,2,0,0,20,4,55],[16.53,4,0,1,1,24,9,99],[13.47,0,1,2,0,19,4,59],[18.86,4,1,3,0,18,1,89],[12.81,0,0,0,0,12,2,51],[2.4,4,0,3,1,27,5,42],[7.44,1,1,2,0,6,1,39],[1.89,0,1,2,1,13,7,22],[19.28,4,1,0,2,21,3,101],[6.29,5,1,0,1,10,7,27],[1.81,0,1,1,2,23,3,34],[1.74,0,1,3,0,23,2,34],[13.44,0,1,0,2,22,1,79],[7.11,0,0,1,1,27,5,48],[4.5,2,0,2,1,20,6,32],[8.31,2,1,0,0,6,5,44],[16.37,0,2,0,0,26,7,97],[9.78,0,1,1,0,18,3,58],[4.88,2,1,1,1,26,7,48],[5.54,1,1,4,1,28,9,51],[11.54,0,2,1,2,10,0,56],[12.85,0,0,1,1,5,5,54],[5.56,0,0,1,1,19,5,31],[3.33,5,1,2,1,24,2,44],[3.47,4,2,3,0,24,9,53],[12.01,0,0,0,1,26,6,57],[15.98,3,0,0,2,21,6,90],[3.64,0,0,0,1,16,3,26],[19.47,0,0,0,0,16,8,83],[15.51,1,1,0,1,10,8,81],[10.42,2,1,1,0,28,3,72],[15.9,1,0,2,2,19,5,78],[15.17,2,0,0,0,25,4,77],[2.78,1,0,4,0,21,4,37],[1.98,1,0,1,0,22,0,39],[14.03,0,0,1,0,17,2,65],[2.06,3,1,2,1,22,4,40],[11.02,0,2,0,1,22,2,70],[17.95,4,2,0,1,16,5,96],[5.17,3,0,0,0,29,0,56],[16.62,4,0,1,0,26,8,94],[0.71,1,0,0,2,25,8,31],[13.44,0,3,2,1,9,5,55],[13.1,0,0,2,0,28,2,72],[19.24,1,2,1,0,9,7,75],[5.35,0,1,1,1,24,6,43],[12.22,0,0,2,1,15,0,56],[18.55,0,0,1,2,11,9,69],[6.44,0,0,1,2,18,2,43],[8.77,3,1,2,2,14,7,49],[10.97,0,0,1,1,27,3,51],[6.68,0,2,0,1,10,5,44],[12.93,1,0,1,1,25,0,61],[7.99,0,1,2,0,18,4,42],[15.78,0,2,1,1,12,1,68],[9.95,2,2,2,1,21,5,72],[13.47,1,0,1,1,7,6,46],[17.19,0,1,1,0,11,8,76],[3.23,0,2,1,0,17,9,33],[1.27,3,2,1,0,25,9,46],[4.71,0,0,0,0,20,6,31],[12.82,1,1,2,0,28,9,72],[18.21,5,0,2,0,6,3,74],[9.51,0,2,0,0,26,9,63],[0.89,1,0,0,2,9,0,20],[5.24,2,2,1,1,26,8,51],[10.64,2,0,2,2,11,9,36],[13.23,0,1,3,0,20,8,70],[19.03,0,1,0,1,8,8,65],[10.3,1,0,2,0,29,0,73],[12.39,4,1,2,0,14,8,56],[18.8,0,2,1,0,23,7,95],[16.78,1,1,0,0,22,1,70],[7.85,0,0,1,1,7,9,34],[11.63,0,1,3,1,29,7,57],[7.8,2,1,1,2,17,6,44],[11.88,1,1,1,0,5,1,63],[14.89,0,2,2,2,22,9,88],[16.44,1,2,1,0,12,5,86],[2.65,5,1,1,2,14,4,35],[18.01,3,2,3,0,14,2,71],[10.32,0,1,3,2,24,5,49],[6.37,1,0,1,2,29,4,56],[3.74,1,0,0,0,19,6,36],[17.99,2,2,2,0,5,1,73],[13.96,1,0,3,0,5,1,42],[16.02,0,0,2,0,20,7,61],[7.52,5,1,1,2,17,9,44],[2.51,0,0,0,0,16,2,28],[6.7,3,2,0,1,23,3,59],[17.61,2,0,0,0,5,8,61],[3.65,0,1,0,0,29,9,46],[14.27,0,1,3,2,24,3,77],[8.85,0,0,1,0,11,9,45],[9.24,2,3,1,0,8,2,49],[19.7,1,0,2,2,16,6,66],[11.61,0,2,0,2,19,1,67],[16.44,2,2,1,2,8,0,80],[8.67,1,2,1,0,12,7,104],[5.14,0,1,2,1,23,7,43],[10.46,0,3,2,0,25,3,68],[5.23,0,1,0,1,23,2,47],[10.35,0,1,3,0,7,9,48],[4.04,1,2,2,0,14,6,39],[2.66,0,0,1,0,16,8,21],[17.61,3,1,1,0,9,5,74],[8.48,0,2,3,0,11,5,39],[17.06,0,0,2,0,9,9,66],[6.78,3,0,3,0,18,6,42],[9.0,4,1,1,2,29,3,78],[12.74,0,0,1,1,12,0,63],[18.72,1,1,1,0,17,0,89],[3.23,0,0,4,0,7,7,14],[12.56,0,0,0,2,22,8,49],[1.0,4,1,0,0,28,0,51],[3.46,0,0,0,0,24,6,37],[6.0,4,0,0,2,20,8,53],[14.79,0,1,0,1,12,9,64],[14.65,4,2,0,2,19,3,95],[14.2,0,1,1,0,17,1,73],[7.04,0,0,1,0,11,8,38],[19.74,0,3,1,2,16,1,98],[11.88,1,1,2,0,20,8,69],[18.63,0,0,2,0,26,8,75],[8.8,1,1,1,0,6,2,38],[11.75,0,2,0,0,9,2,55],[18.95,4,0,0,2,27,0,92],[7.6,3,0,0,0,16,4,48],[17.99,3,0,0,2,11,2,84],[13.82,0,1,2,0,21,9,72],[15.53,3,0,2,0,26,7,68],[3.97,0,2,1,0,19,8,40],[10.1,0,2,0,2,17,6,55],[18.21,3,0,0,0,5,1,70],[2.68,0,0,0,0,16,8,25],[3.88,4,0,0,0,9,6,33],[15.89,4,1,1,2,15,9,91],[6.73,0,1,1,0,21,1,54],[0.75,0,1,1,0,10,5,16],[13.79,1,0,3,1,11,0,69],[18.83,0,1,2,1,5,8,69],[11.62,0,0,1,0,9,8,33],[5.03,0,1,0,0,17,5,38],[15.08,1,1,2,1,26,1,94],[10.48,1,0,1,2,10,7,45],[7.82,1,1,2,0,16,8,45],[16.98,0,0,4,0,11,6,78],[14.83,1,0,0,2,19,4,126],[5.67,0,0,0,1,11,9,27],[18.33,4,1,0,1,5,5,67],[17.46,0,1,0,1,6,5,62],[1.34,3,2,2,0,9,5,30],[1.38,0,0,0,1,13,9,17],[3.67,0,0,4,0,9,0,26],[7.86,2,1,0,2,22,2,55],[8.98,0,1,1,1,22,8,105],[12.85,1,1,2,1,6,7,61],[17.91,0,0,1,0,6,7,68],[15.09,4,0,0,2,20,7,68],[4.22,0,1,0,0,16,7,35],[12.33,0,2,3,0,7,2,101],[17.87,4,0,0,1,29,4,87],[2.16,0,1,3,2,10,1,23],[3.11,1,1,0,1,21,1,43],[1.42,0,2,1,1,24,2,40],[18.57,1,1,1,0,16,7,89],[17.51,0,1,2,0,15,3,60],[6.84,0,1,2,0,25,1,51],[18.34,4,1,1,1,22,5,91],[3.51,2,1,3,0,22,2,44],[14.7,0,1,0,1,6,2,58],[16.85,0,2,0,2,17,4,71],[16.26,1,0,0,2,27,5,66],[19.1,4,1,0,0,25,6,90],[13.71,1,1,2,0,22,9,64],[8.92,0,1,4,0,10,1,51],[14.58,0,0,2,0,23,0,70],[9.71,0,0,1,2,27,5,61],[19.94,0,0,1,0,26,6,83],[4.53,4,1,0,1,18,4,49],[10.7,0,2,1,2,8,4,57],[10.13,0,1,2,0,22,0,65],[0.78,0,0,1,0,11,0,18],[18.84,3,1,1,1,25,8,88],[15.08,4,0,2,0,29,7,84],[17.32,0,0,2,1,10,3,77],[6.81,0,1,2,0,23,2,47],[2.79,0,2,0,0,23,7,38],[11.44,3,2,1,2,14,4,74],[2.44,4,2,2,0,13,9,39],[2.48,1,0,2,1,20,8,30],[7.75,5,1,2,1,21,1,55],[0.85,0,1,0,0,9,8,17],[8.87,0,0,2,0,19,3,55],[15.37,4,1,1,2,15,5,66],[10.29,3,1,2,1,25,4,67],[15.06,1,0,0,0,22,4,65],[3.54,3,0,4,0,23,7,37],[7.17,0,1,0,1,7,9,29],[4.62,1,1,1,2,8,3,33],[5.53,0,0,0,2,10,8,27],[12.74,1,0,1,0,17,9,63],[9.06,0,2,2,0,26,3,61],[2.71,3,0,0,0,6,0,28],[16.92,0,0,3,0,23,5,78],[13.54,3,0,0,0,11,1,54],[1.0,4,1,0,0,25,4,44],[8.77,0,1,0,2,12,2,42],[16.01,2,0,0,2,28,0,84],[12.63,3,1,3,1,8,8,49],[8.09,3,0,2,2,22,2,56],[6.54,0,1,3,0,10,7,39],[10.64,0,1,1,1,14,5,45],[1.77,0,1,2,0,14,9,22],[13.0,3,0,2,0,25,7,77],[12.83,0,0,2,0,5,8,50],[13.02,4,2,1,2,6,9,65],[18.89,1,1,0,1,22,1,74],[10.53,3,2,2,0,25,8,72],[5.01,1,0,1,0,10,5,31],[16.0,3,1,1,1,13,3,65],[17.86,0,0,1,1,16,8,83],[2.99,3,2,1,0,9,5,90],[16.38,0,1,0,0,6,2,51],[6.09,0,1,3,0,7,4,27],[13.61,0,0,0,0,26,0,66],[8.5,4,2,2,0,14,7,56],[8.55,0,0,2,1,28,8,46],[4.05,0,1,1,1,21,5,39],[19.5,0,2,0,0,18,2,73],[7.59,0,3,1,1,16,3,37],[16.66,4,2,1,1,29,7,95],[19.41,4,2,2,2,21,3,100],[13.74,3,1,1,0,6,1,56],[0.64,0,2,3,0,10,3,24],[12.1,0,2,1,0,11,0,53],[12.09,0,1,0,2,13,1,60],[11.82,2,1,3,0,24,7,77],[5.28,3,0,0,0,27,6,53],[5.98,0,0,2,2,22,9,35],[2.93,0,1,0,0,24,8,94],[4.05,4,1,2,1,19,2,50],[13.61,0,0,4,1,12,2,43],[2.88,1,3,0,2,16,4,41],[5.91,0,1,2,1,29,4,57],[6.0,1,1,2,1,21,2,47],[11.33,0,1,1,1,29,7,77],[15.01,0,1,0,0,15,6,64],[6.85,0,2,0,0,16,5,48],[11.93,4,2,0,2,7,1,75],[18.82,2,0,0,2,5,3,77],[1.03,0,1,1,0,19,4,29],[14.22,1,3,2,2,25,8,84],[18.18,4,2,4,0,17,3,85],[14.75,0,0,0,2,10,7,62],[11.7,1,0,1,0,17,5,60],[10.68,0,0,0,0,14,1,42],[1.51,0,2,2,0,26,1,44],[8.01,0,2,0,0,8,6,48],[3.23,1,0,0,2,25,7,42],[13.16,1,2,0,1,25,8,68],[10.11,2,0,0,0,11,4,44],[18.39,2,0,1,0,24,6,74],[10.62,2,1,1,2,22,5,54],[10.73,0,3,1,0,7,5,57],[6.23,0,1,2,2,20,1,51],[2.14,0,0,1,0,25,1,36],[12.83,0,1,0,0,19,2,76],[8.37,0,2,2,1,13,7,42],[3.69,1,1,1,0,8,8,27],[18.1,0,0,0,1,8,5,77],[7.06,0,0,1,1,26,5,51],[1.94,3,0,3,0,10,1,25],[0.59,0,0,1,0,21,0,27],[17.01,4,0,3,0,28,6,97],[5.36,0,0,1,1,11,4,30],[12.0,0,0,2,2,25,0,75],[16.23,0,1,2,0,6,0,54],[19.04,1,0,2,2,12,6,60],[18.33,3,1,0,1,19,0,98],[2.58,0,1,0,1,25,7,37],[4.65,0,1,2,0,21,1,46],[17.33,4,0,2,1,12,3,79],[0.68,4,2,2,0,29,8,50],[19.33,0,1,0,0,7,8,73],[3.42,0,1,3,2,11,9,24],[19.02,1,2,2,1,22,1,106],[17.81,2,2,2,0,21,4,122],[2.67,0,1,3,2,17,6,28],[19.24,4,0,4,0,26,1,114],[14.41,1,3,3,0,16,6,85],[2.41,5,1,2,0,15,9,25],[17.98,0,0,2,0,5,8,45],[7.34,3,1,1,0,22,5,93],[12.51,0,1,2,0,18,5,62],[4.97,1,0,2,0,17,9,34],[19.1,4,0,1,0,18,1,101],[4.64,0,0,1,0,15,9,24],[14.07,1,0,2,0,10,5,63],[3.79,0,1,0,0,13,2,34],[3.96,0,1,1,0,23,5,44],[18.31,0,1,1,0,25,3,79],[6.76,3,1,3,0,7,6,42],[0.76,0,0,1,2,26,9,28],[5.81,1,1,2,0,14,8,41],[12.08,0,2,1,1,16,4,60],[1.57,1,0,2,2,16,1,30],[11.89,0,1,1,0,28,0,79],[7.02,0,1,2,2,23,2,53],[13.85,0,0,2,0,29,5,71],[9.32,1,1,2,1,24,2,71],[7.72,3,2,2,0,19,4,64],[8.15,1,0,1,0,26,2,50],[3.54,1,1,1,1,17,4,41],[3.16,4,0,0,2,9,5,27],[11.65,2,0,3,0,10,3,53],[5.22,4,1,4,1,14,3,43],[5.41,0,2,0,1,17,6,38],[9.88,1,1,0,2,7,0,43],[19.86,1,2,2,0,12,8,71],[5.53,2,2,0,0,23,4,59],[12.46,3,0,1,0,10,1,62],[1.38,0,1,0,2,6,3,17],[10.79,0,1,2,1,24,1,65],[14.23,0,1,1,1,23,7,70],[1.21,4,0,1,0,22,1,39],[11.1,0,0,1,0,18,7,56],[17.1,0,1,2,0,25,5,65],[3.22,0,1,1,0,19,9,32],[19.27,3,1,0,2,29,9,85],[2.82,1,1,2,1,10,1,29],[7.67,3,1,1,1,22,8,59],[16.07,0,1,2,0,16,5,64],[7.97,2,1,2,1,9,8,35],[18.0,1,2,3,2,22,5,98],[16.17,0,1,2,1,12,2,78],[14.86,5,2,3,1,15,4,91],[11.68,0,3,1,1,25,7,70],[12.59,0,0,2,1,10,2,39],[8.96,4,3,0,2,6,5,51],[16.51,0,1,0,0,7,1,79],[16.01,0,0,1,2,12,4,72],[19.74,1,2,1,1,11,7,81],[8.64,4,0,2,0,29,4,62],[5.13,0,1,0,2,16,1,38],[5.78,0,2,0,0,11,5,38],[2.6,0,0,1,0,16,1,29],[2.34,3,1,0,0,8,2,28],[12.93,0,1,0,1,20,8,58],[1.6,0,1,2,0,14,8,24],[7.44,1,0,2,0,27,5,53],[14.39,1,1,0,1,6,5,50],[6.07,5,0,1,0,18,4,35],[17.97,2,1,0,1,28,7,92],[17.53,0,0,1,0,14,6,79],[12.43,1,2,0,0,13,6,70],[10.89,2,1,2,0,7,0,58],[4.37,0,1,1,1,6,7,25],[8.5,0,2,2,2,13,3,54],[16.28,1,0,0,1,8,9,71],[15.62,4,2,2,1,26,2,81],[14.17,0,0,1,0,8,0,55],[6.63,3,0,3,1,24,3,58]];
+
+    // Expand rows once for fast, readable filtering
+    const ORDERS = RAW_DATA.map(r => ({
+      dist: r[0],
+      weather: WEATHER[r[1]],
+      traffic: TRAFFIC[r[2]],
+      time: TIME_OF_DAY[r[3]],
+      vehicle: VEHICLE[r[4]],
+      prep: r[5],
+      exp: r[6],
+      total: r[7],
+      transit: r[7] - r[5]
+    }));
+
+    const state = {
+      weather: 'All',
+      vehicle: 'All',
+      traffic: 'All',
+      time: 'All',
+      sla: 60
+    };
+
+    // =========================================================================
+    // AGGREGATION & MATH HELPERS (SAFE DIVISION GUARDS)
+    // =========================================================================
+    function getFiltered(overrides = {}) {
+      const w = overrides.weather !== undefined ? overrides.weather : state.weather;
+      const v = overrides.vehicle !== undefined ? overrides.vehicle : state.vehicle;
+      const tr = overrides.traffic !== undefined ? overrides.traffic : state.traffic;
+      const tm = overrides.time !== undefined ? overrides.time : state.time;
+
+      return ORDERS.filter(o =>
+        (w === 'All' || o.weather === w) &&
+        (v === 'All' || o.vehicle === v) &&
+        (tr === 'All' || o.traffic === tr) &&
+        (tm === 'All' || o.time === tm)
+      );
+    }
+
+    function agg(rows) {
+      const n = rows.length;
+      if (n === 0) {
+        return {
+          n: 0, onTime: 0, delayed: 0, slaRate: null,
+          avgDist: null, avgPrep: null, avgTransit: null, avgTotal: null,
+          weightedSpeed: null
+        };
+      }
+      let onTime = 0, sDist = 0, sPrep = 0, sTrans = 0, sTot = 0;
+      for (const o of rows) {
+        if (o.total <= state.sla) onTime++;
+        sDist += o.dist;
+        sPrep += o.prep;
+        sTrans += o.transit;
+        sTot += o.total;
+      }
+      return {
+        n,
+        onTime,
+        delayed: n - onTime,
+        slaRate: (onTime * 100) / n,
+        avgDist: sDist / n,
+        avgPrep: sPrep / n,
+        avgTransit: sTrans / n,
+        avgTotal: sTot / n,
+        weightedSpeed: sTrans > 0 ? sDist / (sTrans / 60) : null
+      };
+    }
+
+    function pearsonR(rows, k1, k2) {
+      const n = rows.length;
+      if (n < 3) return null;
+      let sx = 0, sy = 0;
+      for (const o of rows) { sx += o[k1]; sy += o[k2]; }
+      const mx = sx / n, my = sy / n;
+      let num = 0, dx2 = 0, dy2 = 0;
+      for (const o of rows) {
+        const dx = o[k1] - mx;
+        const dy = o[k2] - my;
+        num += dx * dy;
+        dx2 += dx * dx;
+        dy2 += dy * dy;
+      }
+      const den = Math.sqrt(dx2 * dy2);
+      return den > 0 ? num / den : null;
+    }
+
+    const fmt = (v, d = 1, unit = '') => (v === null || Number.isNaN(v)) ? '—' : `${v.toFixed(d)}${unit}`;
+
+    // =========================================================================
+    // POPULATE SLICERS
+    // =========================================================================
+    function initSlicers() {
+      const fill = (id, list) => {
+        const el = document.getElementById(id);
+        let html = '<option value="All">All</option>';
+        for (const item of list) {
+          html += `<option value="${item}">${item}</option>`;
+        }
+        el.innerHTML = html;
+      };
+      fill('slicerWeather', WEATHER);
+      fill('slicerVehicle', VEHICLE);
+      fill('slicerTraffic', TRAFFIC);
+      fill('slicerTime', TIME_OF_DAY);
+    }
+
+    // =========================================================================
+    // RENDER KPI CARDS & HEADER COUNTER
+    // =========================================================================
+    function renderKPIs(rows) {
+      const s = agg(rows);
+      const counter = document.getElementById('orderCounter');
+      counter.textContent = s.n === ORDERS.length
+        ? `${ORDERS.length.toLocaleString()} orders`
+        : `${s.n.toLocaleString()} of ${ORDERS.length.toLocaleString()} orders`;
+
+      document.getElementById('kpiOrders').textContent = s.n.toLocaleString();
+      document.getElementById('kpiOrdersSub').textContent = `Avg distance: ${fmt(s.avgDist, 1, ' km')}`;
+
+      document.getElementById('kpiSlaTitle').textContent = `On-Time Rate (≤ ${state.sla}m)`;
+      document.getElementById('kpiSlaVal').textContent = fmt(s.slaRate, 1, '%');
+      document.getElementById('kpiSlaSub').textContent = s.n === 0
+        ? '0 on-time · 0 delayed'
+        : `${s.onTime.toLocaleString()} on-time · ${s.delayed.toLocaleString()} delayed`;
+
+      document.getElementById('kpiDelVal').textContent = fmt(s.avgTotal, 1, ' min');
+      document.getElementById('kpiDelSub').textContent = `Avg prep: ${fmt(s.avgPrep, 1, ' min')}`;
+
+      document.getElementById('kpiTransVal').textContent = fmt(s.avgTransit, 1, ' min');
+      const share = (s.avgTotal && s.avgTotal > 0) ? ((s.avgTransit / s.avgTotal) * 100).toFixed(1) + '%' : '—';
+      document.getElementById('kpiTransSub').textContent = `${share} of delivery time`;
+
+      document.getElementById('kpiSpeedVal').textContent = fmt(s.weightedSpeed, 1, ' km/h');
+    }
+
+    // =========================================================================
+    // VISUAL 1: PREP VS. TRANSIT TIME (HORIZONTAL STACKED BAR)
+    // =========================================================================
+    function renderPrepTransit(rows) {
+      const otRows = rows.filter(o => o.total <= state.sla);
+      const dlRows = rows.filter(o => o.total > state.sla);
+      const ot = agg(otRows);
+      const dl = agg(dlRows);
+
+      const groupsTop = [
+        { label: 'On-Time', stats: ot },
+        { label: 'Delayed', stats: dl }
+      ];
+      const groupsBottom = ['Morning', 'Afternoon', 'Evening', 'Night'].map(w => ({
+        label: w,
+        stats: agg(rows.filter(o => o.time === w))
+      }));
+
+      const allGroups = [...groupsTop, ...groupsBottom];
+      let maxTotal = 0;
+      for (const g of allGroups) {
+        if (g.stats.n > 0 && g.stats.avgTotal > maxTotal) maxTotal = g.stats.avgTotal;
+      }
+      const scaleMax = Math.max(80, Math.ceil(maxTotal / 20) * 20);
+
+      const renderRow = g => {
+        const s = g.stats;
+        if (s.n === 0) {
+          return `
+            <div class="stacked-row">
+              <div class="stacked-label">${g.label} <span class="muted-n num">(n=0)</span></div>
+              <div class="stacked-track"><span class="stacked-empty">—</span></div>
+              <div class="stacked-total num">—</div>
+            </div>
+          `;
+        }
+        const prepPct = (s.avgPrep / scaleMax) * 100;
+        const transPct = (s.avgTransit / scaleMax) * 100;
+        return `
+          <div class="stacked-row">
+            <div class="stacked-label">${g.label} <span class="muted-n num">(n=${s.n})</span></div>
+            <div class="stacked-track">
+              <div class="seg-prep num" style="width:${prepPct.toFixed(2)}%" title="Prep: ${s.avgPrep.toFixed(1)} min">${prepPct >= 11 ? s.avgPrep.toFixed(1) : ''}</div>
+              <div class="seg-transit num" style="width:${transPct.toFixed(2)}%" title="Transit: ${s.avgTransit.toFixed(1)} min">${transPct >= 11 ? s.avgTransit.toFixed(1) : ''}</div>
+            </div>
+            <div class="stacked-total num">${s.avgTotal.toFixed(1)}m</div>
+          </div>
+        `;
+      };
+
+      const ticks = [0, scaleMax * 0.25, scaleMax * 0.5, scaleMax * 0.75, scaleMax]
+        .map(v => `<span>${Math.round(v)}</span>`).join('');
+
+      document.getElementById('prepTransitBody').innerHTML = `
+        <div class="stacked-chart">
+          ${groupsTop.map(renderRow).join('')}
+          <div class="stacked-divider"></div>
+          ${groupsBottom.map(renderRow).join('')}
+          <div class="stacked-axis">
+            <div></div>
+            <div class="axis-ticks num">${ticks}</div>
+            <div></div>
+          </div>
+        </div>
+      `;
+
+      const rVal = pearsonR(rows, 'transit', 'total');
+      const prepGap = (ot.n > 0 && dl.n > 0)
+        ? `${(dl.avgPrep - ot.avgPrep) >= 0 ? '+' : ''}${(dl.avgPrep - ot.avgPrep).toFixed(1)} min`
+        : '—';
+
+      document.getElementById('prepTransitFooter').textContent =
+        `Avg distance: ${fmt(ot.avgDist, 1, ' km')} (On-Time) vs. ${fmt(dl.avgDist, 1, ' km')} (Delayed) · Prep gap: ${prepGap} · Transit–total r = ${rVal !== null ? rVal.toFixed(3) : '—'}`;
+    }
+
+    // =========================================================================
+    // VISUAL 2: ON-TIME RATE BY WEATHER & VEHICLE (POWER BI MATRIX)
+    // =========================================================================
+    function cellClass(stats) {
+      if (stats.n === 0) return 'cell-na';
+      if (stats.n < 5) return 'cell-low';
+      if (stats.slaRate >= 60) return 'cell-green';
+      if (stats.slaRate >= 45) return 'cell-amber';
+      return 'cell-red';
+    }
+
+    function renderCell(stats, isTotalCol = false) {
+      if (stats.n === 0) {
+        return `<td class="${isTotalCol ? '' : 'cell-na'}">—</td>`;
+      }
+      const lowMark = (!isTotalCol && stats.n < 5) ? '*' : '';
+      const cls = isTotalCol ? '' : cellClass(stats);
+      return `
+        <td class="${cls} num">
+          <span class="cell-pct">${stats.slaRate.toFixed(1)}%${lowMark}</span>
+          <span class="cell-sub">${stats.avgTransit.toFixed(1)}m · n=${stats.n}</span>
+        </td>
+      `;
+    }
+
+    function renderMatrix(rows) {
+      const weathers = ['Clear', 'Rainy', 'Windy', 'Foggy', 'Snowy'];
+      const knownRows = rows.filter(o => o.weather !== 'Unknown');
+
+      let html = '';
+      for (const w of weathers) {
+        const wRows = knownRows.filter(o => o.weather === w);
+        html += `<tr><td>${w}</td>`;
+        for (const v of VEHICLE) {
+          html += renderCell(agg(wRows.filter(o => o.vehicle === v)), false);
+        }
+        html += renderCell(agg(wRows), true);
+        html += '</tr>';
+      }
+
+      // Bottom Total Row (over non-Unknown weather rows shown in matrix)
+      html += '<tr class="total-row"><td>Total</td>';
+      for (const v of VEHICLE) {
+        html += renderCell(agg(knownRows.filter(o => o.vehicle === v)), true);
+      }
+      html += renderCell(agg(knownRows), true);
+      html += '</tr>';
+
+      document.getElementById('matrixBody').innerHTML = html;
+      document.getElementById('matrixFooter').textContent =
+        `Excludes Unknown weather (n = ${knownRows.length.toLocaleString()} shown) · *n < 5 (small sample)`;
+    }
+
+    // =========================================================================
+    // VISUAL 3: ON-TIME RATE BY COURIER EXPERIENCE
+    // =========================================================================
+    function renderExperience(rows) {
+      const sliceOverall = agg(rows);
+      const tiers = [
+        { label: '0–1 yr', stats: agg(rows.filter(o => o.exp <= 1)) },
+        { label: '2–4 yrs', stats: agg(rows.filter(o => o.exp >= 2 && o.exp <= 4)) },
+        { label: '5+ yrs', stats: agg(rows.filter(o => o.exp >= 5)) }
+      ];
+
+      const refHtml = sliceOverall.n > 0
+        ? `<div class="exp-ref-line" style="left: calc(74px + (100% - 74px) * ${(sliceOverall.slaRate / 100).toFixed(4)});">
+             <span class="exp-ref-tag num">${sliceOverall.slaRate.toFixed(1)}%</span>
+           </div>`
+        : '';
+
+      const rowsHtml = tiers.map(t => {
+        const s = t.stats;
+        if (s.n === 0) {
+          return `
+            <div class="exp-row">
+              <div class="exp-label">${t.label}</div>
+              <div class="exp-track-wrap"><span class="stacked-empty">—</span></div>
+            </div>
+          `;
+        }
+        return `
+          <div class="exp-row">
+            <div class="exp-label">${t.label}</div>
+            <div class="exp-track-wrap">
+              <div class="exp-bar" style="width:${Math.min(100, s.slaRate).toFixed(2)}%"></div>
+              <div class="exp-val-label num">${s.slaRate.toFixed(1)}% <span class="muted-detail">(${s.avgTotal.toFixed(1)}m avg · n=${s.n})</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('expBody').innerHTML = `
+        <div class="exp-chart">
+          ${refHtml}
+          ${rowsHtml}
+          <div class="exp-axis">
+            <div></div>
+            <div class="axis-ticks num">
+              <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const rookie = tiers[0].stats;
+      const senior = tiers[2].stats;
+      if (rookie.n > 0 && senior.n > 0) {
+        const gap = senior.slaRate - rookie.slaRate;
+        const sign = gap >= 0 ? '+' : '';
+        document.getElementById('expFooter').textContent = `Gap (5+ yrs vs. 0–1 yr): ${sign}${gap.toFixed(1)} pp`;
+      } else {
+        document.getElementById('expFooter').textContent = 'Gap (5+ yrs vs. 0–1 yr): —';
+      }
+    }
+
+    // =========================================================================
+    // VISUAL 4: ON-TIME RATE BY DISTANCE BAND (VERTICAL COLUMN CHART)
+    // =========================================================================
+    function renderDistance(rows) {
+      const bands = [
+        { label: '< 5 km', stats: agg(rows.filter(o => o.dist < 5)) },
+        { label: '5–10 km', stats: agg(rows.filter(o => o.dist >= 5 && o.dist < 10)) },
+        { label: '10–15 km', stats: agg(rows.filter(o => o.dist >= 10 && o.dist < 15)) },
+        { label: '15+ km', stats: agg(rows.filter(o => o.dist >= 15)) }
+      ];
+
+      const barsHtml = bands.map(b => {
+        const s = b.stats;
+        if (s.n === 0) {
+          return `
+            <div class="col-slot">
+              <div class="col-top-label num" style="color:#797775;">—</div>
+              <div class="col-bar" style="height:0%"></div>
+            </div>
+          `;
+        }
+        return `
+          <div class="col-slot">
+            <div class="col-top-label num">${s.slaRate.toFixed(1)}%</div>
+            <div class="col-bar" style="height:${Math.min(100, s.slaRate).toFixed(2)}%" title="${b.label}: ${s.slaRate.toFixed(1)}% (n=${s.n})"></div>
+          </div>
+        `;
+      }).join('');
+
+      const xLabelsHtml = bands.map(b => {
+        const s = b.stats;
+        const sub = s.n === 0 ? 'n=0' : `n=${s.n} · ${s.avgTransit.toFixed(1)}m`;
+        return `
+          <div>
+            <div class="col-x-band">${b.label}</div>
+            <div class="col-x-sub num">${sub}</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('distBody').innerHTML = `
+        <div class="col-chart-wrap">
+          <div class="col-yaxis num">
+            <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
+          </div>
+          <div class="col-plot-area">
+            <div class="col-bars-region">${barsHtml}</div>
+            <div class="col-xlabels">${xLabelsHtml}</div>
+          </div>
+        </div>
+      `;
+
+      const delayedRows = rows.filter(o => o.total > state.sla);
+      if (delayedRows.length === 0) {
+        document.getElementById('distFooter').textContent = 'No delayed orders in current selection';
+      } else {
+        const delayedLong = delayedRows.filter(o => o.dist >= 10).length;
+        const pct = (delayedLong * 100) / delayedRows.length;
+        document.getElementById('distFooter').textContent =
+          `Orders ≥ 10 km account for ${pct.toFixed(1)}% of all delayed orders`;
+      }
+    }
+
+    // =========================================================================
+    // MASTER RENDER & EVENT WIRING
+    // =========================================================================
+    function renderAll() {
+      const rows = getFiltered();
+      renderKPIs(rows);
+      renderPrepTransit(rows);
+      renderMatrix(rows);
+      renderExperience(rows);
+      renderDistance(rows);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initSlicers();
+      renderAll();
+
+      document.getElementById('slicerWeather').addEventListener('change', e => { state.weather = e.target.value; renderAll(); });
+      document.getElementById('slicerVehicle').addEventListener('change', e => { state.vehicle = e.target.value; renderAll(); });
+      document.getElementById('slicerTraffic').addEventListener('change', e => { state.traffic = e.target.value; renderAll(); });
+      document.getElementById('slicerTime').addEventListener('change', e => { state.time = e.target.value; renderAll(); });
+
+      document.querySelectorAll('.sla-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sla = Number(btn.dataset.sla);
+          document.querySelectorAll('.sla-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderAll();
+        });
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        state.weather = 'All';
+        state.vehicle = 'All';
+        state.traffic = 'All';
+        state.time = 'All';
+        state.sla = 60;
+
+        document.getElementById('slicerWeather').value = 'All';
+        document.getElementById('slicerVehicle').value = 'All';
+        document.getElementById('slicerTraffic').value = 'All';
+        document.getElementById('slicerTime').value = 'All';
+        document.querySelectorAll('.sla-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.sla === '60');
+        });
+        renderAll();
+      });
+
+      document.getElementById('hideControlsBtn').addEventListener('click', () => {
+        document.body.classList.add('controls-hidden');
+      });
+
+      document.getElementById('showControlsBtn').addEventListener('click', () => {
+        document.body.classList.remove('controls-hidden');
+      });
+    });
+  </script>
+</body>
+</html>
